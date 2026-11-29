@@ -37,3 +37,174 @@
 //
 
 namespace AlgorithmsDataStructures;
+
+class Node<T> {
+  public T value;
+  public Node<T> prev;
+  public Node<T> next;
+  public Node<T> parent;
+  public Node<T> child;
+
+  public Node(T value_) {
+    value = value_;
+  }
+}
+
+class Sentinel<T> : Node<T> {
+  public Sentinel() : base(default(T)) {}
+}
+
+class OrdList<T> {
+
+  private Func<T, T, int> compare_;
+  private Node<T> top_;
+  private Node<T> bottom_;
+
+  // compare(x, y) = sign(x - y)
+  public OrdList(Func<T, T, int> compare) {
+    compare_ = compare;
+    bottom_ = new Sentinel<T>();
+    bottom_.prev = bottom_;
+    bottom_.next = bottom_;
+    top_ = bottom_;
+  }
+
+  public void Put(T val) {
+    Node<T> prev = FindPosition(val, top_);
+    if (compare_(val, prev.next.value) == 0) {
+      prev.next.value = val;
+      return;
+    }
+    InsertNode(prev, new Node<T>(val));
+  }
+
+  public Node<T> Find(T val) {
+    Node<T> prev = FindPosition(val, top_);
+    if (prev.next is Sentinel<T> ||
+        compare_(val, prev.next.value) != 0) {
+      return null;
+    }
+    return prev.next;
+  }
+
+  // O(log N) search in skip-list hierarchy
+  private Node<T> FindPosition(T val, Node<T> start) {
+    Node<T> current = start;
+    for (;
+         !(current.next is Sentinel<T>) &&
+           compare_(val, current.next.value) > 0;
+         current = current.next) {}
+    if (current.child == null) {
+      return current;
+    }
+    return FindPosition(val, current.child);
+  }
+
+  // O(log N) due to possible skip-list rebalancing
+  private void InsertNode(Node<T> prev, Node<T> node) {
+    node.next = prev.next;
+    prev.next.prev = node;
+    prev.next = node;
+    node.prev = prev;
+    BalanceNode(node);
+  }
+
+  private void BalanceNode(Node<T> node) {
+    Node<T> left = node.prev;
+    int left_count = 0;
+    for (;
+         left.parent == null && !(left is Sentinel<T>);
+         left = left.prev) {
+      ++left_count;
+    }
+    int right_count = 0;
+    Node<T> right = node.next;
+    for (;
+         right.parent == null && !(right is Sentinel<T>);
+         right = right.next) {
+      ++right_count;
+    }
+    if (left.parent == null && left == right) {
+      left.parent = new Sentinel<T>();
+      left.parent.child = left;
+      left.parent.next = left.parent;
+      left.parent.prev = left.parent;
+      top_ = left.parent;
+      return;
+    }
+    if (left_count + right_count < 2) {
+      return;
+    }
+    Node<T> mid = left.next.next;
+    mid.parent = new Node<T>(mid.value);
+    mid.parent.child = mid;
+    InsertNode(left.parent, mid.parent);
+  }
+}
+
+// 5.*
+public class OrdListDictionary<T> {
+
+  private OrdList<(string, T)> list_;
+
+  public OrdListDictionary() {
+    list_ = new OrdList<(string, T)>((left, right) =>
+      string.CompareOrdinal(left.Item1, right.Item1));
+  }
+
+  // O(log N) - Find
+  public bool IsKey(string key) {
+    return list_.Find((key, default(T))) != null;
+  }
+
+  // O(log N) - Find + Rebalance
+  public void Put(string key, T value) {
+    list_.Put((key, value));
+  }
+
+  // O(log N) - Find
+  public T Get(string key)
+  {
+    Node<(string, T)> node = list_.Find((key, default(T)));
+    if (node == null) {
+      return default(T);
+    }
+    return node.value.Item2;
+  }
+}
+
+// 6.*
+public class BitMaskDictionary<T> {
+
+  private int mask_;
+  private T[] slots_;
+  // T? will not work: the generics in C# are not generic enough
+  private bool[] flags_;
+
+  public BitMaskDictionary(int mask_size) {
+    if (mask_size < 1 || mask_size > 16) {
+      throw new InvalidDataException("Unsupported or invalid mask size");
+    }
+    int size = 1 << mask_size;
+    mask_ = size - 1;
+    slots_ = new T[size];
+    flags_ = new bool[size];
+    for (int i = 0; i < size; ++i) {
+      flags_[i] = false;
+    }
+  }
+
+  public bool IsKey(int key) {
+    return flags_[key];
+  }
+
+  public void Put(int key, T value) {
+    slots_[key] = value;
+    flags_[key] = true;
+  }
+
+  public T Get(int key) {
+    return flags_[key] ? slots_[key] : default(T);
+  }
+}
+
