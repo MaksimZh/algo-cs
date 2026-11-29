@@ -16,14 +16,14 @@ namespace AlgorithmsDataStructures
     {
       size = sz;
       step = StepForSize(size);
-      salt = Random.Shared.Next(0, size);
+      salt = new Random().Next(0, size);
       slots = new string[size];
       values = new T[size];
     }
 
     public int HashFun(string key)
     {
-      return key.Aggregate(salt, (acc, c) => acc + c) % size;
+      return System.Linq.Enumerable.Aggregate(key, salt, (acc, c) => acc + c) % size;
     }
 
     public bool IsKey(string key)
