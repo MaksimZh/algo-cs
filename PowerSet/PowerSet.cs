@@ -135,20 +135,25 @@ namespace AlgorithmsDataStructures
 
     public int? Put(T value) {
       int? index = SeekSlot(value, for_insert: true);
-      if (index != null) {
-        slots[index!.Value] = value;
-        flags[index.Value] = Flag.Full;
-        ++count;
-        return index;
+      if (index == null) {
+        return Extend() ? Put(value) : null;
       }
-      if (!Extend()) {
+      if (EqualityComparer<T>.Default.Equals(value, slots[index!.Value])) {
         return null;
       }
-      return Put(value);
+      slots[index!.Value] = value;
+      flags[index.Value] = Flag.Full;
+      ++count;
+      return index;
     }
 
     public int? Find(T value) {
-      return SeekSlot(value, for_insert: false);
+      int? index = SeekSlot(value, for_insert: false);
+      if (index == null) {
+        return null;
+      }
+      return EqualityComparer<T>.Default.Equals(value, slots[index!.Value])
+        ? index : null;
     }
 
     public bool Remove(T value) {
@@ -198,10 +203,14 @@ namespace AlgorithmsDataStructures
       for (int i = 0; i < Size; ++i) {
         int x = (a + b * i) % Size;
         int y = (b + a * i) % Size;
-        if (flags[x] != skip_flag) {
+        if (flags[x] != skip_flag ||
+            (flags[x] == Flag.Full &&
+             EqualityComparer<T>.Default.Equals(value, slots[x]))) {
           return x;
         }
-        if (flags[y] != skip_flag) {
+        if (flags[y] != skip_flag ||
+            (flags[y] == Flag.Full &&
+             EqualityComparer<T>.Default.Equals(value, slots[y]))) {
           return y;
         }
       }
