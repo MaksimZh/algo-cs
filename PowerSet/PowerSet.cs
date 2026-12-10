@@ -113,8 +113,10 @@ namespace AlgorithmsDataStructures
     public HashTable(Func<T, int> pre_hash_) {
       pre_hash = pre_hash_;
       prime_list = new int[] {67, 71, 73, 79, 83, 89, 97, 101};
-      size_list = new LinkedList<int>([17, 31, 61, 127, 257, 509, 1021, 2053,
-                                      4093, 8191, 16381, 32771, 65537]);
+      size_list = new LinkedList<int>(new int[] {
+          17, 31, 61, 127, 257, 509, 1021, 2053,
+          4093, 8191, 16381, 32771, 65537
+      });
       NewTable(size_list.First!.Value);
       count = 0;
       rng = new Random();
