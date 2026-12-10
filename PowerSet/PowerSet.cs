@@ -38,10 +38,9 @@ namespace AlgorithmsDataStructures
     public PowerSet<T> Intersection(PowerSet<T> set2)
     {
       PowerSet<T> result = new PowerSet<T>();
-      for (int i = 0; i < hash_table.slots.Length; ++i) {
-        if (hash_table.flags[i] == HashTable<T>.Flag.Full &&
-            set2.Get(hash_table.slots[i])) {
-          result.Put(hash_table.slots[i]);
+      foreach (T x in hash_table.GetAll()) {
+        if (set2.Get(x)) {
+          result.Put(x);
         }
       }
       return result;
@@ -50,15 +49,11 @@ namespace AlgorithmsDataStructures
     public PowerSet<T> Union(PowerSet<T> set2)
     {
       PowerSet<T> result = new PowerSet<T>();
-      for (int i = 0; i < hash_table.slots.Length; ++i) {
-        if (hash_table.flags[i] == HashTable<T>.Flag.Full) {
-          result.Put(hash_table.slots[i]);
-        }
+      foreach (T x in hash_table.GetAll()) {
+        result.Put(x);
       }
-      for (int i = 0; i < set2.hash_table.slots.Length; ++i) {
-        if (set2.hash_table.flags[i] == HashTable<T>.Flag.Full) {
-          result.Put(set2.hash_table.slots[i]);
-        }
+      foreach (T x in set2.hash_table.GetAll()) {
+        result.Put(x);
       }
       return result;
     }
@@ -66,10 +61,9 @@ namespace AlgorithmsDataStructures
     public PowerSet<T> Difference(PowerSet<T> set2)
     {
       PowerSet<T> result = new PowerSet<T>();
-      for (int i = 0; i < hash_table.slots.Length; ++i) {
-        if (hash_table.flags[i] == HashTable<T>.Flag.Full &&
-            !set2.Get(hash_table.slots[i])) {
-          result.Put(hash_table.slots[i]);
+      foreach (T x in hash_table.GetAll()) {
+        if (!set2.Get(x)) {
+          result.Put(x);
         }
       }
       return result;
@@ -77,9 +71,11 @@ namespace AlgorithmsDataStructures
 
     public bool IsSubset(PowerSet<T> set2)
     {
-      for (int i = 0; i < set2.hash_table.slots.Length; ++i) {
-        if (set2.hash_table.flags[i] == HashTable<T>.Flag.Full &&
-            !Get(set2.hash_table.slots[i])) {
+      if (set2.Size() > Size()) {
+        return false;
+      }
+      foreach (T x in set2.hash_table.GetAll()) {
+        if (!Get(x)) {
           return false;
         }
       }
@@ -88,16 +84,11 @@ namespace AlgorithmsDataStructures
 
     public bool Equals(PowerSet<T> set2)
     {
-      if (Size() != set2.Size()) {
-        return false;
-      }
-      for (int i = 0; i < hash_table.slots.Length; ++i) {
-        if (hash_table.flags[i] == HashTable<T>.Flag.Full &&
-            !set2.Get(hash_table.slots[i])) {
-          return false;
-        }
-      }
-      return true;
+      return Size() == set2.Size() && IsSubset(set2);
+    }
+
+    public List<T> GetAll() {
+      return hash_table.GetAll();
     }
   }
 
@@ -111,8 +102,8 @@ namespace AlgorithmsDataStructures
 
     private int[] prime_list;
     private LinkedList<int> size_list;
-    public T[] slots;
-    public Flag[] flags;
+    private T[] slots;
+    private Flag[] flags;
     private Random rng;
     private Func<T, int> pre_hash;
     private Func<T, int> hash_func_1;
@@ -134,11 +125,11 @@ namespace AlgorithmsDataStructures
     public int Count { get { return count; }}
 
     public int? Put(T value) {
-      int? index = SeekSlot(value, for_insert: true);
+      int? index = SeekSlot(value);
       if (index == null) {
         return Extend() ? Put(value) : null;
       }
-      if (EqualityComparer<T>.Default.Equals(value, slots[index!.Value])) {
+      if (flags[index!.Value] == Flag.Full) {
         return null;
       }
       slots[index!.Value] = value;
@@ -148,16 +139,19 @@ namespace AlgorithmsDataStructures
     }
 
     public int? Find(T value) {
-      int? index = SeekSlot(value, for_insert: false);
+      int? index = SeekSlot(value);
       if (index == null) {
         return null;
       }
-      return EqualityComparer<T>.Default.Equals(value, slots[index!.Value])
-        ? index : null;
+      return flags[index!.Value] == Flag.Full ? index : null;
+    }
+
+    public T Get(int index) {
+      return slots[index];
     }
 
     public bool Remove(T value) {
-      int? maybe_index = SeekSlot(value, for_insert: false);
+      int? maybe_index = SeekSlot(value);
       if (maybe_index == null) {
         return false;
       }
@@ -169,6 +163,16 @@ namespace AlgorithmsDataStructures
       flags[index] = Flag.Removed;
       --count;
       return true;
+    }
+
+    public List<T> GetAll() {
+      List<T> result = new List<T>(count);
+      for (int i = 0; i < Size; ++i) {
+        if (flags[i] == Flag.Full) {
+          result.Add(slots[i]);
+        }
+      }
+      return result;
     }
 
     private bool Extend() {
@@ -189,6 +193,7 @@ namespace AlgorithmsDataStructures
     }
 
     private void NewTable(int size) {
+      count = 0;
       slots = new T[size];
       flags = new Flag[size];
       for (int i = 0; i < size; ++i) {
@@ -196,22 +201,15 @@ namespace AlgorithmsDataStructures
       }
     }
 
-    private int? SeekSlot(T value, bool for_insert) {
-      Flag skip_flag = for_insert ? Flag.Full : Flag.Empty;
+    private int? SeekSlot(T value) {
       int a = hash_func_1(value);
-      int b = hash_func_2(value);
+      int b = 1 + hash_func_2(value) % (Size - 1);
       for (int i = 0; i < Size; ++i) {
-        int x = (a + b * i) % Size;
-        int y = (b + a * i) % Size;
-        if (flags[x] != skip_flag ||
+        int x = (int)((a + (long)b * i) % Size);
+        if (flags[x] == Flag.Empty ||
             (flags[x] == Flag.Full &&
              EqualityComparer<T>.Default.Equals(value, slots[x]))) {
           return x;
-        }
-        if (flags[y] != skip_flag ||
-            (flags[y] == Flag.Full &&
-             EqualityComparer<T>.Default.Equals(value, slots[y]))) {
-          return y;
         }
       }
       return null;
@@ -231,7 +229,8 @@ namespace AlgorithmsDataStructures
 
     private int Hash(int a, int b, int p, int m, T value) {
       int x = pre_hash(value);
-      return ((a * x + b) % p) % m;
+      long h = ((long)a * x + b) % p;
+      return (int)((h + p) % p % m);
     }
   }
 }
