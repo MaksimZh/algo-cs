@@ -144,3 +144,16 @@ public class RemovableFilterTest {
     Assert.False(filter.IsValue("hello, world!"));
   }
 }
+
+public class BloomFilterToolsTest {
+  [Fact]
+  public void TestRestore() {
+    BloomFilter filter = new BloomFilter(32);
+    filter.Add("foo");
+    filter.Add("bar");
+    Assert.Equal(
+        new List<string> {"foo", "bar"},
+        BloomFilterTools.Restore(
+          filter, new List<string> {"foo", "boo", "bar", "baz"}));
+  }
+}

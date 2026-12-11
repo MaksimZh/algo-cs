@@ -61,3 +61,12 @@ public class RemovableFilter {
     return hash;
   }
 }
+
+// 4.*
+// Normally we cannot inverse the hash functions even in limited key space.
+// I see only brute-force way, and still it can give false-positives.
+public static class BloomFilterTools {
+  public static List<string> Restore(BloomFilter filter, List<string> guess) {
+    return guess.Where(s => filter.IsValue(s)).ToList();
+  }
+}
